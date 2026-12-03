@@ -3,6 +3,13 @@
 
 A Defold extension for using WebP images. Uses [libwebp-1.6.0](https://github.com/webmproject/libwebp).
 
+## forked
+
+Added two functions to encode and decode to defolds image format.
+
+* Encode_imgbufferRGBA
+* Decode_imgbufferRGBA
+
 ## Installation
 
 This asset can be added as a [library dependency](https://defold.com/manuals/libraries/#setting-up-library-dependencies) in your project:
