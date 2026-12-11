@@ -563,80 +563,90 @@ static int Encode_imgbufferRGBA(lua_State* L)
     return 1;
 }
 
-// webp.Decode_imgbufferRGBA(data)
+// webp.decode_imgbufferRGBA(data [, premultiply_alpha])
 //
-// data = raw WebP bytes
+// data              = raw WebP bytes
+// premultiply_alpha = optional boolean (default false)
 //
-// returns {
+// returns an image structure {
 //     width  = number,
 //     height = number,
 //     type   = image.TYPE_RGBA,
 //     buffer = raw RGBA string
 // }
-static int Decode_imgbufferRGBA(lua_State* L)
-{
-    size_t webp_size = 0;
-    const uint8_t* webp_data = (const uint8_t*)luaL_checklstring(L, 1, &webp_size);
-
-    if (webp_size == 0)
+ static int Decode_imgbufferRGBA(lua_State* L)
     {
-        return luaL_error(L, "webp: input data is empty");
+        size_t webp_size = 0;
+        const uint8_t* webp_data = (const uint8_t*)luaL_checklstring(L, 1, &webp_size);
+        bool premultiply_alpha = lua_toboolean(L, 2) != 0;
+
+        if (webp_size == 0)
+        {
+            return luaL_error(L, "webp: input data is empty");
+        }
+
+        WebPDecoderConfig config;
+        if (!WebPInitDecoderConfig(&config))
+        {
+            return luaL_error(L, "webp: WebPInitDecoderConfig failed");
+        }
+
+        VP8StatusCode status = WebPGetFeatures(webp_data, webp_size, &config.input);
+        const char* error = GetWebPError(status);
+        if (error)
+        {
+            return luaL_error(L, "webp: %s", error);
+        }
+
+        // MODE_rgbA = premultiplied RGBA, MODE_RGBA = straight RGBA
+        config.output.colorspace = premultiply_alpha ? MODE_rgbA : MODE_RGBA;
+
+        status = WebPDecode(webp_data, webp_size, &config);
+        error = GetWebPError(status);
+        if (error)
+        {
+            WebPFreeDecBuffer(&config.output);
+            return luaL_error(L, "webp: %s", error);
+        }
+
+        int width  = config.output.width;
+        int height = config.output.height;
+
+        if (width <= 0 || height <= 0)
+        {
+            WebPFreeDecBuffer(&config.output);
+            return luaL_error(L, "webp: decoded image has invalid dimensions");
+        }
+
+        size_t pixel_count = (size_t)width * (size_t)height;
+        if (pixel_count > ((size_t)-1) / 4)
+        {
+            WebPFreeDecBuffer(&config.output);
+            return luaL_error(L, "webp: decoded image is too large");
+        }
+
+        size_t rgba_size = pixel_count * 4;
+        const uint8_t* rgba = config.output.u.RGBA.rgba;
+
+        lua_newtable(L);
+
+        lua_pushinteger(L, width);
+        lua_setfield(L, -2, "width");
+
+        lua_pushinteger(L, height);
+        lua_setfield(L, -2, "height");
+
+        PushRGBAImageType(L);
+        lua_setfield(L, -2, "type");
+
+        lua_pushlstring(L, (const char*)rgba, rgba_size);
+        lua_setfield(L, -2, "buffer");
+
+        WebPFreeDecBuffer(&config.output);
+
+        return 1;
     }
-
-    WebPBitstreamFeatures features;
-    VP8StatusCode status = WebPGetFeatures(webp_data, webp_size, &features);
-
-    const char* error = GetWebPError(status);
-
-    if (error)
-    {
-        return luaL_error(L, "webp: %s", error);
-    }
-
-    int width = 0;
-    int height = 0;
-
-    uint8_t* rgba = WebPDecodeRGBA(webp_data, webp_size, &width, &height);
-
-    if (!rgba)
-    {
-        return luaL_error(L, "webp: WebPDecodeRGBA failed");
-    }
-
-    if (width <= 0 || height <= 0)
-    {
-        WebPFree(rgba);
-        return luaL_error(L, "webp: decoded image has invalid dimensions");
-    }
-
-    size_t pixel_count = (size_t)width * (size_t)height;
-
-    if (pixel_count > ((size_t)-1) / 4)
-    {
-        WebPFree(rgba);
-        return luaL_error(L, "webp: decoded image is too large");
-    }
-
-    size_t rgba_size = pixel_count * 4;
-
-    lua_newtable(L);
-
-    lua_pushinteger(L, width);
-    lua_setfield(L, -2, "width");
-
-    lua_pushinteger(L, height);
-    lua_setfield(L, -2, "height");
-
-    PushRGBAImageType(L);
-    lua_setfield(L, -2, "type");
-
-    lua_pushlstring(L, (const char*)rgba, rgba_size);
-    lua_setfield(L, -2, "buffer");
-
-    WebPFree(rgba);
-
-    return 1;
-}
+    
 static const luaL_reg Module_methods[] =
 {
     {"decode",   Decode},

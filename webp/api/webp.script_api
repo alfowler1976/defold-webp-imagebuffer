@@ -5,7 +5,7 @@
 
   - name: decode
     type: function
-    desc: Decodes WebP image to buffer.
+    desc: Decodes a WebP image into a Defold buffer.
     parameters:
     - name: image
       type: string
@@ -13,8 +13,20 @@
       optional: false
     - name: options
       type: table
-      desc: Table of WebPDecoderOptions.
+      desc: Optional table of WebPDecoderOptions.
       optional: true
+    returns:
+    - name: buffer
+      type: userdata
+      desc: Defold buffer with RGBA stream.
+    - name: width
+      type: number
+      desc: Width of the decoded image in pixels.
+    - name: height
+      type: number
+      desc: Height of the decoded image in pixels.
+    examples:
+    - desc: local buf, w, h = webp.decode(webp_data)
 
   - name: decode_imgbufferRGBA
     type: function
@@ -29,11 +41,11 @@
       type: table
       desc: Table containing width, height, type = image.TYPE_RGBA and buffer containing the raw RGBA byte string.
     examples:
-    - desc: local image_data = webp.decode_imgbuffer(webp_data)
+    - desc: local image_data = webp.decode_imgbufferRGBA(webp_data)
 
   - name: encode
     type: function
-    desc: Encodes buffer to WebP image.
+    desc: Encodes a Defold buffer to a WebP image.
     parameters:
     - name: buffer
       type: userdata
@@ -49,8 +61,14 @@
       optional: false
     - name: options
       type: table
-      desc: Table of WebPConfig options.
+      desc: Optional table of WebPConfig options.
       optional: true
+    returns:
+    - name: webp_data
+      type: string
+      desc: Raw encoded WebP image data.
+    examples:
+    - desc: local webp_data = webp.encode(buf, w, h, { quality = 80 })
 
   - name: encode_imgbufferRGBA
     type: function
@@ -69,13 +87,19 @@
       type: string
       desc: Raw encoded WebP image data.
     examples:
-    - desc: local webp_data = webp.encode_imgbuffer(image_data, { lossless = true, quality = 100, method = 6 })
+    - desc: local webp_data = webp.encode_imgbufferRGBA(image_data, { lossless = true, quality = 100, method = 6 })
 
   - name: get_info
     type: function
-    desc: Returns information about WebP image.
+    desc: Returns information about a WebP image.
     parameters:
     - name: image
       type: string
       desc: File data or file path of a WebP image.
       optional: false
+    returns:
+    - name: info
+      type: table
+      desc: Table containing width, height, has_alpha, has_animation and lossy fields.
+    examples:
+    - desc: local info = webp.get_info(webp_data)
